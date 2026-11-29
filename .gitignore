@@ -29,3 +29,6 @@ CLAUDE.local.md
 !.idea/runConfigurations.xml
 !.idea/codeStyles/
 !.idea/inspectionProfiles/
+
+# Local release signing (passwords)
+/keystore.properties

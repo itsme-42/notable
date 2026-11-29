@@ -12,6 +12,7 @@ import android.os.Build
 import androidx.core.app.ShareCompat
 import androidx.core.content.FileProvider
 import androidx.core.graphics.createBitmap
+import com.ethran.notable.BuildConfig
 import com.ethran.notable.data.AppRepository
 import com.ethran.notable.data.datastore.GlobalAppSettings
 import com.ethran.notable.navigation.DeepLink
@@ -45,7 +46,7 @@ fun shareBitmap(context: Context, bitmap: Bitmap) {
     val bitmapFile = File(cachePath, "share.png")
     val contentUri = FileProvider.getUriForFile(
         context,
-        "com.ethran.notable.provider", //(use your app signature + ".provider" )
+        BuildConfig.APPLICATION_ID + ".provider", // matches the manifest's ${applicationId}.provider
         bitmapFile
     )
 
@@ -107,7 +108,7 @@ private fun saveBitmapToCache(context: Context, bitmap: Bitmap): Uri? {
     val bitmapFile = File(cachePath, "share.png")
     return FileProvider.getUriForFile(
         context,
-        "com.ethran.notable.provider", //(use your app signature + ".provider" )
+        BuildConfig.APPLICATION_ID + ".provider", // matches the manifest's ${applicationId}.provider
         bitmapFile
     )
 }
