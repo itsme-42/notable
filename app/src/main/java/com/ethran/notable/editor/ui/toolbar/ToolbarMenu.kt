@@ -85,6 +85,8 @@ private fun ToolbarMenuContent(
         MenuItem(
             stringResource(if (uiState.isQuickMenuOpen) R.string.quick_menu_hide else R.string.quick_menu_show)
         ) { onAction(ToolbarAction.ToggleQuickMenu) }
+        // ToggleTextView closes this menu too.
+        MenuItem(stringResource(R.string.mirror_show_text)) { onAction(ToolbarAction.ToggleTextView) }
         DividerCentered()
 
         // Page exports
@@ -102,6 +104,10 @@ private fun ToolbarMenuContent(
         }
         MenuItem(stringResource(R.string.export_page_to, "xopp")) {
             onAction(ToolbarAction.ExportPage(ExportFormat.XOPP))
+            onAction(ToolbarAction.ToggleMenu)
+        }
+        MenuItem(stringResource(R.string.export_page_to, "text")) {
+            onAction(ToolbarAction.ExportPage(ExportFormat.TEXT))
             onAction(ToolbarAction.ToggleMenu)
         }
         MenuItem(stringResource(R.string.copy_page_link)) {
@@ -122,6 +128,10 @@ private fun ToolbarMenuContent(
             }
             MenuItem(stringResource(R.string.export_book_to, "xopp")) {
                 onAction(ToolbarAction.ExportBook(ExportFormat.XOPP))
+                onAction(ToolbarAction.ToggleMenu)
+            }
+            MenuItem(stringResource(R.string.export_book_to, "text")) {
+                onAction(ToolbarAction.ExportBook(ExportFormat.TEXT))
                 onAction(ToolbarAction.ToggleMenu)
             }
             MenuItem(stringResource(R.string.copy_book_link)) {

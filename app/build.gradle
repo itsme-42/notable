@@ -149,6 +149,8 @@ dependencies {
     androidTestImplementation libs.androidx.room.testing.android
 
     implementation libs.coil.compose
+    // On-device handwriting recognition (English + Hebrew models downloaded on first use).
+    implementation libs.mlkit.digital.ink
 
 
     implementation libs.feather

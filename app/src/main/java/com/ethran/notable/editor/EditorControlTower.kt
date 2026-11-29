@@ -285,6 +285,10 @@ class EditorControlTower(
         viewModel.onToolbarAction(ToolbarAction.ToggleQuickMenu)
     }
 
+    override fun toggleTextView() {
+        viewModel.onToolbarAction(ToolbarAction.ToggleTextView)
+    }
+
     /**
      * One zoom step about the view's centre, as a pinch of one sample: [factor] > 1 zooms in.
      * Goes through the same transform path as a pinch, so it snaps to the fit or 100% when close.

@@ -39,6 +39,9 @@ import com.ethran.notable.sync.SyncOrchestrator
 import com.ethran.notable.utils.AppResult
 import com.ethran.notable.ui.SnackConf
 import com.ethran.notable.ui.SnackDispatcher
+import com.ethran.notable.recognition.MirrorText
+import com.ethran.notable.recognition.RecognitionEngine
+import com.ethran.notable.recognition.RecognitionService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.shipbook.shipbooksdk.Log
@@ -50,6 +53,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -117,6 +122,8 @@ data class ToolbarUiState(
     val isQuickNavOpen: Boolean = false,
     /** The floating quick menu (zoom, scroll, undo...) is shown. Persisted with the toolbar state. */
     val isQuickMenuOpen: Boolean = false,
+    /** The page's text version (its mirror page) is shown over the canvas. */
+    val isTextViewOpen: Boolean = false,
     /** Mirror of [CanvasEventBus.isResumed]. */
     val isResumed: Boolean = true,
     /** Mirror of [CanvasEventBus.hasWindowFocus]. */
@@ -143,7 +150,7 @@ data class ToolbarUiState(
                 !isSelectionGestureActive && !isSelectionActive &&
                 !(isMenuOpen || isEraserMenuOpen || isFitModeMenuOpen || isBackgroundSelectorModalOpen) &&
                 penMenuPresetId == null &&
-                !isQuickNavOpen
+                !isQuickNavOpen && !isTextViewOpen
 }
 
 
@@ -161,6 +168,12 @@ sealed class ToolbarAction {
     data class ChangeEraser(val eraser: Eraser) : ToolbarAction()
     object ToggleMenu : ToolbarAction()
     object ToggleQuickMenu : ToolbarAction()
+    object ToggleTextView : ToolbarAction()
+    /** Recognize the shown page with [engine], or the default engine when null. */
+    data class RecognizePage(val engine: RecognitionEngine? = null) : ToolbarAction()
+    data class SaveMirrorText(val text: String) : ToolbarAction()
+    object CopyMirrorText : ToolbarAction()
+    object ShareMirrorText : ToolbarAction()
     data class ToggleEraserMenu(val isOpen: Boolean) : ToolbarAction()
     data class ToggleFitModeMenu(val isOpen: Boolean) : ToolbarAction()
     data class ToggleBackgroundSelector(val isOpen: Boolean) : ToolbarAction()
@@ -232,6 +245,7 @@ class EditorViewModel @Inject constructor(
     private val pagePreviewStore: PagePreviewStore,
     private val syncOrchestrator: SyncOrchestrator,
     val snackDispatcher: SnackDispatcher,
+    private val recognitionService: RecognitionService,
     private val historyFactory: History.Factory,
     @param:ApplicationScope private val appScope: CoroutineScope
 ) : ViewModel() {
@@ -246,6 +260,12 @@ class EditorViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             ClipboardStore.content.collect { setHasClipboard(it != null) }
+        }
+        // Turning the page while the text version is open shows the new page's text.
+        viewModelScope.launch {
+            _toolbarState.map { it.pageId }.distinctUntilChanged().collect {
+                if (_toolbarState.value.isTextViewOpen) loadMirror()
+            }
         }
         viewModelScope.launch {
             CanvasEventBus.isResumed.collect { resumed ->
@@ -401,6 +421,12 @@ class EditorViewModel @Inject constructor(
                 saveToolbarState()
             }
 
+            ToolbarAction.ToggleTextView -> toggleTextView()
+            is ToolbarAction.RecognizePage -> recognizeShownPage(action.engine)
+            is ToolbarAction.SaveMirrorText -> saveMirrorText(action.text)
+            ToolbarAction.CopyMirrorText -> copyMirrorText()
+            ToolbarAction.ShareMirrorText -> shareMirrorText()
+
             is ToolbarAction.ToggleMenu -> {
                 _toolbarState.update { it.copy(isMenuOpen = !it.isMenuOpen) }
             }
@@ -548,6 +574,93 @@ class EditorViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    // --------------------------------------------------------
+    // Text version (mirror page) of the shown page
+    // --------------------------------------------------------
+
+    /** What the text panel shows. [busy] while a recognizer runs. */
+    data class MirrorUiState(
+        val pageId: String? = null,
+        val mirror: MirrorText? = null,
+        val busy: Boolean = false,
+        val error: String? = null,
+    )
+
+    private val _mirrorState = MutableStateFlow(MirrorUiState())
+    val mirrorState: StateFlow<MirrorUiState> = _mirrorState.asStateFlow()
+
+    private fun shownStrokes(pageId: String) = pageDataManager.getStrokes(pageId)
+
+    private fun toggleTextView() {
+        val opening = !_toolbarState.value.isTextViewOpen
+        _toolbarState.update { it.copy(isTextViewOpen = opening, isMenuOpen = false) }
+        if (opening) loadMirror()
+    }
+
+    /**
+     * Loads the shown page's stored text. A page that was never recognized is recognized right
+     * away with the default engine, so opening the panel always ends with text (or an error).
+     */
+    private fun loadMirror() {
+        val pageId = _toolbarState.value.pageId ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val mirror = recognitionService.mirror(pageId, shownStrokes(pageId))
+            _mirrorState.value = MirrorUiState(pageId = pageId, mirror = mirror)
+            if (mirror == null) recognizeShownPage(null)
+        }
+    }
+
+    private fun recognizeShownPage(engine: RecognitionEngine?) {
+        val pageId = _toolbarState.value.pageId ?: return
+        if (_mirrorState.value.busy) return
+        _mirrorState.update { it.copy(pageId = pageId, busy = true, error = null) }
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = recognitionService.recognize(pageId, shownStrokes(pageId), engine)
+            _mirrorState.update { state ->
+                when (result) {
+                    is AppResult.Success -> state.copy(mirror = result.data, busy = false)
+                    is AppResult.Error -> state.copy(busy = false, error = result.error.userMessage)
+                }
+            }
+        }
+    }
+
+    private fun saveMirrorText(text: String) {
+        val pageId = _mirrorState.value.pageId ?: return
+        // Unchanged, or still empty on a page with no text: nothing to store.
+        if (text == (_mirrorState.value.mirror?.text ?: "")) return
+        viewModelScope.launch(Dispatchers.IO) {
+            recognitionService.saveEdited(pageId, text, shownStrokes(pageId))
+            _mirrorState.update {
+                it.copy(mirror = it.mirror?.copy(text = text, edited = true)
+                    ?: MirrorText(text, "manual", isStale = false, edited = true, updatedAt = null))
+            }
+        }
+    }
+
+    private fun currentMirrorText(): String? =
+        _mirrorState.value.mirror?.text?.takeIf { it.isNotBlank() }
+
+    private fun copyMirrorText() {
+        val text = currentMirrorText() ?: return
+        val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+            as android.content.ClipboardManager
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Notable page text", text))
+        snackDispatcher.showOrUpdateSnack(SnackConf(text = "Text copied", duration = 2000))
+    }
+
+    private fun shareMirrorText() {
+        val text = currentMirrorText() ?: return
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_TEXT, text)
+        }
+        context.startActivity(
+            android.content.Intent.createChooser(send, null)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
     }
 
     private fun handleExport(target: ExportTarget, format: ExportFormat) {

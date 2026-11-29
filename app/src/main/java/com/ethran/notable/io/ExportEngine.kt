@@ -45,7 +45,8 @@ import kotlin.coroutines.cancellation.CancellationException
 
 /* ---------------------------- Public API ---------------------------- */
 
-enum class ExportFormat { PDF, PNG, JPEG, XOPP }
+/** TEXT: the pages' recognized text (their mirror pages), as Markdown. */
+enum class ExportFormat { PDF, PNG, JPEG, XOPP, TEXT }
 
 sealed class ExportTarget {
     data class Book(val bookId: String) : ExportTarget()
@@ -67,6 +68,7 @@ class ExportEngine @Inject constructor(
     private val pageContentRenderer: PageContentRenderer,
     private val appEventBus: AppEventBus,
     private val pageSaver: PageSaver,
+    private val pageTexts: com.ethran.notable.data.db.PageTextRepository,
     @param:IoDispatcher private val ioDispatcher: CoroutineDispatcher,
     @param:ApplicationScope private val applicationScope: CoroutineScope
 ) {
@@ -91,6 +93,7 @@ class ExportEngine @Inject constructor(
             )
 
             ExportFormat.XOPP -> exportAsXopp(target, folderUri, baseFileName, options)
+            ExportFormat.TEXT -> exportAsText(target, folderUri, baseFileName, options)
         }
     }
 
@@ -245,6 +248,46 @@ class ExportEngine @Inject constructor(
         ) { out ->
             xoppFile.writeToXoppStream(target, out)
         }
+    }
+
+    /* -------------------- TEXT EXPORT -------------------- */
+
+    /**
+     * The recognized text of the page, or of every page of the book in order, as Markdown. Pages
+     * never recognized are listed with a note instead of being silently dropped.
+     */
+    private suspend fun exportAsText(
+        target: ExportTarget,
+        folderUri: Uri,
+        baseFileName: String,
+        options: ExportOptions
+    ): String {
+        val markdown = withContext(ioDispatcher) {
+            when (target) {
+                is ExportTarget.Page -> pageTexts.get(target.pageId)?.text.orEmpty()
+                is ExportTarget.Book -> {
+                    val book = bookRepo.getById(target.bookId)
+                    val texts = pageTexts.forNotebook(target.bookId).associateBy { it.pageId }
+                    buildString {
+                        append("# ").append(book?.title ?: baseFileName).append("\n\n")
+                        book?.pageIds.orEmpty().forEachIndexed { i, pageId ->
+                            append("## ").append(i + 1).append("\n\n")
+                            val text = texts[pageId]?.text
+                            append(if (text.isNullOrBlank()) "_(no text yet)_" else text.trim())
+                            append("\n\n")
+                        }
+                    }
+                }
+            }
+        }
+        return saveBytes(
+            folderUri = folderUri,
+            fileName = baseFileName,
+            extension = "md",
+            mimeType = "text/markdown",
+            overwrite = options.overwrite,
+            bytes = markdown.toByteArray(Charsets.UTF_8)
+        )
     }
 
     /* -------------------- File naming and folder path -------------------- */

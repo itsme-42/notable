@@ -15,6 +15,7 @@ import compose.icons.feathericons.EyeOff
 import compose.icons.feathericons.Maximize
 import compose.icons.feathericons.RefreshCcw
 import compose.icons.feathericons.Sliders
+import compose.icons.feathericons.Type
 
 /**
  * The registry: every placeable **static** toolbar element, keyed by id. Pen buttons are
@@ -82,6 +83,12 @@ object ToolbarElements {
             icon = IconRef.Vector(FeatherIcons.Sliders),
             contentDescription = "quick menu",
             action = ToolbarAction.ToggleQuickMenu,
+        ),
+        ActionElement(
+            id = ToolbarElementId.TEXT_VIEW,
+            icon = IconRef.Vector(FeatherIcons.Type),
+            contentDescription = "text version",
+            action = ToolbarAction.ToggleTextView,
         ),
 
         FitModeElement(

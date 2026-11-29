@@ -93,7 +93,7 @@ data class AppSettings(
 
     ) {
     enum class GestureAction {
-        None, Undo, Redo, PreviousPage, NextPage, ChangeTool, ToggleZen, Select, ToggleQuickMenu
+        None, Undo, Redo, PreviousPage, NextPage, ChangeTool, ToggleZen, Select, ToggleQuickMenu, ToggleTextView
     }
 
     enum class Position {

@@ -329,6 +329,7 @@ class SettingsViewModel @Inject constructor(
         AppSettings.GestureAction.ToggleZen to R.string.gesture_action_toggle_zen_mode,
         AppSettings.GestureAction.Select to R.string.gesture_action_select,
         AppSettings.GestureAction.ToggleQuickMenu to R.string.gesture_action_toggle_quick_menu,
+        AppSettings.GestureAction.ToggleTextView to R.string.gesture_action_toggle_text_view,
     )
 
 

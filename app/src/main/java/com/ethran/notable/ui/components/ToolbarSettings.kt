@@ -947,6 +947,7 @@ private fun elementNameRes(id: ToolbarElementId): Int = when (id) {
     ToolbarElementId.PASTE -> R.string.toolbar_element_paste
     ToolbarElementId.RESET_VIEW -> R.string.toolbar_element_reset_view
     ToolbarElementId.QUICK_MENU -> R.string.toolbar_element_quick_menu
+    ToolbarElementId.TEXT_VIEW -> R.string.toolbar_element_text_view
     ToolbarElementId.FIT_MODE -> R.string.toolbar_element_fit_mode
     ToolbarElementId.UNDO -> R.string.toolbar_element_undo
     ToolbarElementId.REDO -> R.string.toolbar_element_redo

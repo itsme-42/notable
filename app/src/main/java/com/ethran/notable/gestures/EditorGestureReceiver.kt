@@ -504,6 +504,7 @@ private fun resolveGesture(
         AppSettings.GestureAction.Redo -> ctx.actions.redo()
 
         AppSettings.GestureAction.ToggleQuickMenu -> ctx.actions.toggleQuickMenu()
+        AppSettings.GestureAction.ToggleTextView -> ctx.actions.toggleTextView()
 
         AppSettings.GestureAction.Select -> {
             log.i("select")

@@ -34,6 +34,7 @@ import compose.icons.feathericons.ChevronLeft
 import compose.icons.feathericons.ChevronRight
 import compose.icons.feathericons.ChevronUp
 import compose.icons.feathericons.RefreshCcw
+import compose.icons.feathericons.Type
 import compose.icons.feathericons.X
 import compose.icons.feathericons.ZoomIn
 import compose.icons.feathericons.ZoomOut
@@ -50,7 +51,7 @@ private const val SCROLL_STEP = 0.8f
 /** One button of the quick menu. Order here is order on screen. */
 private enum class QuickMenuItem {
     ZOOM_IN, ZOOM_OUT, SCROLL_UP, SCROLL_DOWN, UNDO, REDO, PREVIOUS_PAGE, NEXT_PAGE, PEN_ERASER,
-    RESET_VIEW, CLOSE,
+    RESET_VIEW, TEXT_VIEW, CLOSE,
 }
 
 /**
@@ -80,7 +81,8 @@ fun QuickMenu(
     viewHeight: Int,
 ) {
     val state by viewModel.toolbarState.collectAsStateWithLifecycle()
-    if (!state.isQuickMenuOpen) return
+    // Hidden over the text version: its buttons act on the ink.
+    if (!state.isQuickMenuOpen || state.isTextViewOpen) return
 
     val context = LocalContext.current
     val bounds = quickMenuBounds(context, viewWidth, viewHeight)
@@ -109,6 +111,7 @@ fun QuickMenu(
                         QuickMenuItem.NEXT_PAGE -> controlTower.goToNextPage()
                         QuickMenuItem.PEN_ERASER -> controlTower.toggleTool()
                         QuickMenuItem.RESET_VIEW -> viewModel.onToolbarAction(ToolbarAction.ResetView)
+                        QuickMenuItem.TEXT_VIEW -> viewModel.onToolbarAction(ToolbarAction.ToggleTextView)
                         QuickMenuItem.CLOSE -> viewModel.onToolbarAction(ToolbarAction.ToggleQuickMenu)
                     }
                 }
@@ -133,6 +136,7 @@ private fun QuickMenuButton(item: QuickMenuItem, mode: Mode, isBookActive: Boole
         QuickMenuItem.NEXT_PAGE -> { vector = FeatherIcons.ChevronRight; description = stringResource(R.string.gesture_action_next_page) }
         QuickMenuItem.PEN_ERASER -> { drawable = R.drawable.eraser; description = stringResource(R.string.gesture_action_toggle_pen_eraser) }
         QuickMenuItem.RESET_VIEW -> { vector = FeatherIcons.RefreshCcw; description = stringResource(R.string.toolbar_element_reset_view) }
+        QuickMenuItem.TEXT_VIEW -> { vector = FeatherIcons.Type; description = stringResource(R.string.toolbar_element_text_view) }
         QuickMenuItem.CLOSE -> { vector = FeatherIcons.X; description = stringResource(R.string.quick_menu_close) }
     }
     // Page turns only exist inside a notebook; elsewhere the buttons stay (fixed layout, fixed pen

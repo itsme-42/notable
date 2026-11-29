@@ -22,6 +22,9 @@ enum class ToolbarElementId {
     /** Shows or hides the floating quick menu (zoom, scroll, undo...). */
     QUICK_MENU,
 
+    /** Shows the page's text version (recognized handwriting). */
+    TEXT_VIEW,
+
     FIT_MODE,
 
     /** Placeable pseudo-element: a vertical divider. May appear multiple times in a layout. */

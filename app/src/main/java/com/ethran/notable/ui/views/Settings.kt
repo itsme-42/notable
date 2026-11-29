@@ -65,6 +65,7 @@ import com.ethran.notable.ui.LocalSnackContext
 import com.ethran.notable.ui.SnackConf
 import com.ethran.notable.ui.components.DebugSettings
 import com.ethran.notable.ui.components.GeneralSettings
+import com.ethran.notable.ui.components.HandwritingSettingsSection
 import com.ethran.notable.ui.components.PdfReceiverSettings
 import com.ethran.notable.ui.components.GesturesSettings
 import com.ethran.notable.ui.components.ToolbarSettings
@@ -130,6 +131,7 @@ fun SettingsView(
         ),
         receiverToken = receiverToken,
         onNewReceiverToken = viewModel::onNewReceiverToken,
+        handwritingSection = { HandwritingSettingsSection() },
     )
 }
 
@@ -150,6 +152,7 @@ fun SettingsContent(
     syncCallbacks: SyncSettingsCallbacks = SyncSettingsCallbacks(),
     receiverToken: String? = null,
     onNewReceiverToken: () -> Unit = {},
+    handwritingSection: @Composable () -> Unit = {},
 ) {
     var selectedTab by remember { mutableIntStateOf(selectedTabInitial) }
     val tabs = listOf(
@@ -186,6 +189,8 @@ fun SettingsContent(
                         GeneralSettings(settings, onUpdateSettings)
                         PdfReceiverSettings(
                             settings, onUpdateSettings, receiverToken, onNewReceiverToken
+                        )
+                        handwritingSection(
                         )
                     }
                     1 -> GesturesSettings(
