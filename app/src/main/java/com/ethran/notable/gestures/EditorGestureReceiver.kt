@@ -503,6 +503,8 @@ private fun resolveGesture(
 
         AppSettings.GestureAction.Redo -> ctx.actions.redo()
 
+        AppSettings.GestureAction.ToggleQuickMenu -> ctx.actions.toggleQuickMenu()
+
         AppSettings.GestureAction.Select -> {
             log.i("select")
             ctx.actions.selectRectangle(rectangle)

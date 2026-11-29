@@ -285,11 +285,12 @@ class CanvasObserverRegistry(
     private fun observeToolbar() {
         observerScope.launch {
             viewModel.toolbarState
-                .map { it.isToolbarOpen }
+                // Both change the pen's exclude area (toolbar strip, quick menu column).
+                .map { it.isToolbarOpen to it.isQuickMenuOpen }
                 .distinctUntilChanged()
                 .drop(1)
-                .collect { isToolbarOpen ->
-                    log.v("istoolbaropen change: $isToolbarOpen")
+                .collect { (isToolbarOpen, isQuickMenuOpen) ->
+                    log.v("toolbar/quick menu change: toolbar=$isToolbarOpen quickMenu=$isQuickMenuOpen")
                     // The session is rebuilt over the new area: it shows the page and arms the pen.
                     inputHandler.updateActiveSurface()
                 }

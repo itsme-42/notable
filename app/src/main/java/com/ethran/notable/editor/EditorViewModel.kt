@@ -115,6 +115,8 @@ data class ToolbarUiState(
     val isSelectionActive: Boolean = false,
     val hasClipboard: Boolean = false,
     val isQuickNavOpen: Boolean = false,
+    /** The floating quick menu (zoom, scroll, undo...) is shown. Persisted with the toolbar state. */
+    val isQuickMenuOpen: Boolean = false,
     /** Mirror of [CanvasEventBus.isResumed]. */
     val isResumed: Boolean = true,
     /** Mirror of [CanvasEventBus.hasWindowFocus]. */
@@ -158,6 +160,7 @@ sealed class ToolbarAction {
     data class ChangePenSetting(val presetId: String, val setting: PenSetting) : ToolbarAction()
     data class ChangeEraser(val eraser: Eraser) : ToolbarAction()
     object ToggleMenu : ToolbarAction()
+    object ToggleQuickMenu : ToolbarAction()
     data class ToggleEraserMenu(val isOpen: Boolean) : ToolbarAction()
     data class ToggleFitModeMenu(val isOpen: Boolean) : ToolbarAction()
     data class ToggleBackgroundSelector(val isOpen: Boolean) : ToolbarAction()
@@ -323,6 +326,7 @@ class EditorViewModel @Inject constructor(
                 penPresetId = preset?.id ?: it.penPresetId,
                 eraser = settings?.eraser ?: Eraser.PEN,
                 isToolbarOpen = settings?.isToolbarOpen ?: false,
+                isQuickMenuOpen = settings?.isQuickMenuOpen ?: false,
                 penSettings = pens.associate { p -> p.id to p.setting() }
                     .ifEmpty { DEFAULT_PEN_SETTINGS }
             )
@@ -392,6 +396,11 @@ class EditorViewModel @Inject constructor(
             is ToolbarAction.ChangePenSetting ->
                 handlePenSettingChange(action.presetId, action.setting)
             is ToolbarAction.ChangeEraser -> handleEraserChange(action.eraser)
+            ToolbarAction.ToggleQuickMenu -> {
+                _toolbarState.update { it.copy(isQuickMenuOpen = !it.isQuickMenuOpen, isMenuOpen = false) }
+                saveToolbarState()
+            }
+
             is ToolbarAction.ToggleMenu -> {
                 _toolbarState.update { it.copy(isMenuOpen = !it.isMenuOpen) }
             }
@@ -718,6 +727,7 @@ class EditorViewModel @Inject constructor(
         editorSettingCacheManager.setEditorSettings(
             EditorSettingCacheManager.EditorSettings(
                 isToolbarOpen = currentState.isToolbarOpen,
+                isQuickMenuOpen = currentState.isQuickMenuOpen,
                 mode = currentState.mode,
                 penPresetId = currentState.penPresetId,
                 eraser = currentState.eraser,

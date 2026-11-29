@@ -110,7 +110,7 @@ class WebDAVClient(
     username: String,
     password: String,
     private val client: OkHttpClient
-) {
+) : RemoteStore {
     private val credentials = Credentials.basic(username, password)
 
     /** Identity of the endpoint this client actually targets; capability gates must match this. */
@@ -122,7 +122,7 @@ class WebDAVClient(
      * @return AppResult.Success with ConnectionTestResult (includes clock skew info if available),
      *         or AppResult.Error with details.
      */
-    fun testConnection(): AppResult<ConnectionTestResult, DomainError> =
+    override fun testConnection(): AppResult<ConnectionTestResult, DomainError> =
         execute("Connection test", {
             Request.Builder().url(serverUrl).head().header("Authorization", credentials).build()
         }) { response ->
@@ -143,7 +143,7 @@ class WebDAVClient(
      * @return Server time as epoch millis on success, or an Error when the request failed or the
      *         Date header was missing/unparseable.
      */
-    fun getServerTime(): AppResult<Long, DomainError> =
+    override fun getServerTime(): AppResult<Long, DomainError> =
         execute("Server time", {
             Request.Builder().url(serverUrl).head().header("Authorization", credentials).build()
         }) { response ->
@@ -164,7 +164,7 @@ class WebDAVClient(
      * treat "could not determine" as "absent" -- doing so previously let a transient network error
      * trigger an unguarded upload over a possibly-newer remote.
      */
-    fun exists(path: String): AppResult<Boolean, DomainError> =
+    override fun exists(path: String): AppResult<Boolean, DomainError> =
         execute("HEAD", {
             Request.Builder().url(buildUrl(path)).head().header("Authorization", credentials).build()
         }) { response ->
@@ -179,7 +179,7 @@ class WebDAVClient(
      * Create a WebDAV collection (directory).
      * A 405 is treated as success (collection already exists, per RFC 4918).
      */
-    fun createCollection(path: String): AppResult<Unit, DomainError> =
+    override fun createCollection(path: String): AppResult<Unit, DomainError> =
         execute("MKCOL", {
             Request.Builder().url(buildUrl(path)).method("MKCOL", null)
                 .header("Authorization", credentials).build()
@@ -199,11 +199,11 @@ class WebDAVClient(
      * @param ifMatch optional ETag for optimistic concurrency (returns SyncConflict on 412). A
      *   weak tag guards nothing and is silently dropped — see [WriteGuard].
      */
-    fun putFile(
+    override fun putFile(
         path: String,
         content: ByteArray,
-        contentType: String = "application/octet-stream",
-        ifMatch: ETag? = null
+        contentType: String,
+        ifMatch: ETag?
     ): AppResult<Unit, DomainError> =
         execute("PUT", {
             val requestBody = content.toRequestBody(contentType.toMediaType())
@@ -224,11 +224,11 @@ class WebDAVClient(
     /**
      * Upload a file from local filesystem.
      */
-    fun putFile(
+    override fun putFile(
         path: String,
         localFile: File,
-        contentType: String = "application/octet-stream",
-        ifMatch: ETag? = null
+        contentType: String,
+        ifMatch: ETag?
     ): AppResult<Unit, DomainError> {
         if (!localFile.exists()) return AppResult.Error(DomainError.SyncError("Local file missing"))
         // Stream the file straight to the socket (okhttp reads it in chunks with a known
@@ -257,11 +257,11 @@ class WebDAVClient(
      * matches the just-published version, enabling cheap `If-None-Match` change detection next sync.
      * Returns [DomainError.SyncConflict] on a 412 like [putFile].
      */
-    fun putFileReturningEtag(
+    override fun putFileReturningEtag(
         path: String,
         content: ByteArray,
-        contentType: String = "application/octet-stream",
-        ifMatch: ETag? = null
+        contentType: String,
+        ifMatch: ETag?
     ): AppResult<ETag?, DomainError> =
         execute("PUT", {
             val requestBody = content.toRequestBody(contentType.toMediaType())
@@ -287,12 +287,12 @@ class WebDAVClient(
      * [DomainError.SyncConflict] on a 412 — either the [ifMatch] update guard failing, or, when
      * [createOnly] is set, `If-None-Match: *` rejecting a resource that already exists.
      */
-    fun putFileReturningEtag(
+    override fun putFileReturningEtag(
         path: String,
         localFile: File,
-        contentType: String = "application/octet-stream",
-        ifMatch: ETag? = null,
-        createOnly: Boolean = false
+        contentType: String,
+        ifMatch: ETag?,
+        createOnly: Boolean
     ): AppResult<ETag?, DomainError> {
         if (!localFile.exists()) return AppResult.Error(DomainError.SyncError("Local file missing"))
         return execute("PUT", {
@@ -312,11 +312,11 @@ class WebDAVClient(
         }
     }
 
-    fun getFile(path: String): AppResult<ByteArray, DomainError> {
+    override fun getFile(path: String): AppResult<ByteArray, DomainError> {
         return getFileWithMetadata(path).map { it.content }
     }
 
-    fun getFileWithMetadata(path: String): AppResult<DownloadedFile, DomainError> =
+    override fun getFileWithMetadata(path: String): AppResult<DownloadedFile, DomainError> =
         execute("GET", {
             Request.Builder().url(buildUrl(path)).get().header("Authorization", credentials).build()
         }) { response ->
@@ -344,7 +344,7 @@ class WebDAVClient(
      * this accepts a **weak** tag: `If-None-Match` uses weak comparison, which is exactly the
      * "has the content changed" question being asked.
      */
-    fun getFileIfNoneMatch(path: String, etag: ETag): AppResult<DownloadedFile?, DomainError> =
+    override fun getFileIfNoneMatch(path: String, etag: ETag): AppResult<DownloadedFile?, DomainError> =
         execute("GET", {
             Request.Builder().url(buildUrl(path)).get()
                 .header("Authorization", credentials)
@@ -378,7 +378,7 @@ class WebDAVClient(
      * "the file exists locally" as "already downloaded" and would otherwise cache the fragment
      * forever.
      */
-    fun getFile(path: String, localFile: File): AppResult<ETag?, DomainError> =
+    override fun getFile(path: String, localFile: File): AppResult<ETag?, DomainError> =
         execute("GET", {
             Request.Builder().url(buildUrl(path)).get().header("Authorization", credentials).build()
         }) { response ->
@@ -453,11 +453,11 @@ class WebDAVClient(
      * blindly), a `recoverable` [DomainError.SyncError] on 405/501 (server doesn't support MOVE —
      * caller may fall back to a direct PUT), and a plain error otherwise.
      */
-    fun move(
+    override fun move(
         from: String,
         to: String,
-        ifMatchDestination: ETag? = null,
-        overwrite: Boolean = true
+        ifMatchDestination: ETag?,
+        overwrite: Boolean
     ): AppResult<Unit, DomainError> =
         execute("MOVE", {
             val destUrl = buildUrl(to)
@@ -491,7 +491,7 @@ class WebDAVClient(
      * Delete a resource from the WebDAV server.
      * A 404 is treated as success (the resource is already gone).
      */
-    fun delete(path: String): AppResult<Unit, DomainError> =
+    override fun delete(path: String): AppResult<Unit, DomainError> =
         execute("DELETE", {
             Request.Builder().url(buildUrl(path)).delete().header("Authorization", credentials)
                 .build()
@@ -507,7 +507,7 @@ class WebDAVClient(
      * List resources in a collection using PROPFIND.
      * @return List of UUID resource names in the collection
      */
-    fun listCollection(path: String): AppResult<List<String>, DomainError> =
+    override fun listCollection(path: String): AppResult<List<String>, DomainError> =
         execute("PROPFIND", { propfindRequest(path, PROPFIND_PROPS) }) { response ->
             if (response.isSuccessful) {
                 val hrefs = WebDavXml.parseHrefs(response.body.string())
@@ -530,7 +530,7 @@ class WebDAVClient(
      * can see `{pageId}.json`, image, and background files — used for garbage collection.
      * Returns an empty list when the collection does not exist (404).
      */
-    fun listNames(path: String): AppResult<List<String>, DomainError> =
+    override fun listNames(path: String): AppResult<List<String>, DomainError> =
         execute("PROPFIND", { propfindRequest(path, PROPFIND_PROPS) }) { response ->
             when {
                 response.code == HttpURLConnection.HTTP_NOT_FOUND -> AppResult.Success(emptyList())
@@ -554,7 +554,7 @@ class WebDAVClient(
      * empty map when the collection does not exist (404). Entries whose ETag the server omitted map
      * to `null`.
      */
-    fun listEtags(path: String): AppResult<Map<String, ETag?>, DomainError> =
+    override fun listEtags(path: String): AppResult<Map<String, ETag?>, DomainError> =
         execute("PROPFIND", { propfindRequest(path, PROPFIND_PROPS) }) { response ->
             when {
                 response.code == HttpURLConnection.HTTP_NOT_FOUND -> AppResult.Success(emptyMap())
@@ -577,7 +577,7 @@ class WebDAVClient(
      * own timestamp for conflict resolution.
      * @return List of RemoteEntry objects; empty if collection doesn't exist
      */
-    fun listCollectionWithMetadata(path: String): AppResult<List<RemoteEntry>, DomainError> =
+    override fun listCollectionWithMetadata(path: String): AppResult<List<RemoteEntry>, DomainError> =
         execute("PROPFIND", { propfindRequest(path, PROPFIND_PROPS) }) { response ->
             when {
                 response.code == HttpURLConnection.HTTP_NOT_FOUND -> AppResult.Success(emptyList())
@@ -615,7 +615,7 @@ class WebDAVClient(
      * [DomainError.SyncAuthError]); a caller must never read such a failure as "directory missing" and
      * upload over a possibly-populated remote.
      */
-    fun probeRoot(path: String): AppResult<RootProbe, DomainError> {
+    override fun probeRoot(path: String): AppResult<RootProbe, DomainError> {
         val startMs = System.currentTimeMillis()
         return execute("PROPFIND", { propfindRequest(path, PROPFIND_PROPS) }) { response ->
             val serverTimeMs = response.header("Date")?.let { parseHttpDate(it) }
@@ -651,7 +651,7 @@ class WebDAVClient(
      * [CapabilityProbeService] to watch a collection's own ETag move (or not) as its descendants
      * change.
      */
-    fun resourceEtag(path: String): AppResult<ETag?, DomainError> =
+    override fun resourceEtag(path: String): AppResult<ETag?, DomainError> =
         execute("PROPFIND", { propfindRequest(path, PROPFIND_PROPS, depth = "0") }) { response ->
             if (response.isSuccessful) {
                 val self = WebDavXml.parseEntries(response.body.string()).firstOrNull()
@@ -665,7 +665,7 @@ class WebDAVClient(
      * Ensure parent directories exist, creating them if necessary.
      * @param path File path (will create parent directories)
      */
-    fun ensureParentDirectories(path: String): AppResult<Unit, DomainError> {
+    override fun ensureParentDirectories(path: String): AppResult<Unit, DomainError> {
         val segments = path.trimStart('/').split('/')
         if (segments.size <= 1) return AppResult.Success(Unit)
 

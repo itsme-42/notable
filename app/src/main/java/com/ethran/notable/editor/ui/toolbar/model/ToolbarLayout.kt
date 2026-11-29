@@ -70,7 +70,7 @@ data class ToolbarLayout(
                 "FIT_MODE",
             ),
             pinned = listOf(
-                "DIVIDER", "UNDO", "REDO", "DIVIDER", "PAGE_NAV", "HOME", "DIVIDER", "MENU",
+                "DIVIDER", "UNDO", "REDO", "DIVIDER", "PAGE_NAV", "HOME", "QUICK_MENU", "DIVIDER", "MENU",
             ),
         )
     }

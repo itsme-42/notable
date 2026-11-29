@@ -34,6 +34,7 @@ interface GestureActions {
     fun goToPreviousPage()
     fun toggleTool()
     fun toggleZen()
+    fun toggleQuickMenu()
     fun undo()
     fun redo()
 

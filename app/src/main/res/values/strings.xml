@@ -43,6 +43,7 @@
     <string name="gesture_action_toggle_pen_eraser">Toggle Pen / Eraser</string>
     <string name="gesture_action_toggle_zen_mode">Toggle Zen Mode</string>
     <string name="gesture_action_select">Select</string>
+    <string name="gesture_action_toggle_quick_menu">Toggle quick menu</string>
     <string name="details_notebook_title">Title:</string>
     <string name="details_notebook_default_background_template">Default Background Template</string>
     <string name="details_notebook_pages">Pages: %1$d</string>
@@ -270,6 +271,14 @@
     <string name="toolbar_element_image">Insert image</string>
     <string name="toolbar_element_paste">Paste</string>
     <string name="toolbar_element_reset_view">Reset view</string>
+    <string name="toolbar_element_quick_menu">Quick menu</string>
+    <string name="quick_menu_zoom_in">Zoom in</string>
+    <string name="quick_menu_zoom_out">Zoom out</string>
+    <string name="quick_menu_scroll_up">Scroll up</string>
+    <string name="quick_menu_scroll_down">Scroll down</string>
+    <string name="quick_menu_close">Close quick menu</string>
+    <string name="quick_menu_show">Show quick menu</string>
+    <string name="quick_menu_hide">Hide quick menu</string>
     <string name="toolbar_element_undo">Undo</string>
     <string name="toolbar_element_redo">Redo</string>
     <string name="toolbar_element_page_nav">Page number</string>

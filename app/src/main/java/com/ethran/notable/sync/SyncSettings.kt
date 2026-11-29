@@ -7,6 +7,8 @@ const val SYNC_SETTINGS_KEY = "SYNC_SETTINGS"
 @Serializable
 data class SyncSettings(
     val syncEnabled: Boolean = false,
+    /** Remote service. Only [SyncProvider.WEBDAV] works today; Drive is a skeleton. */
+    val provider: SyncProvider = SyncProvider.WEBDAV,
     val serverUrl: String = "",
     val username: String = "",
     val password: String = "", // KvProxy handles the encryption

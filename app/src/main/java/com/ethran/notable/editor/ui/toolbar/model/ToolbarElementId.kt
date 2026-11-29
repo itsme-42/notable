@@ -19,6 +19,9 @@ enum class ToolbarElementId {
     SHAPE, ERASER, SELECT, IMAGE, PASTE, RESET_VIEW,
     UNDO, REDO, PAGE_NAV, HOME, MENU,
 
+    /** Shows or hides the floating quick menu (zoom, scroll, undo...). */
+    QUICK_MENU,
+
     FIT_MODE,
 
     /** Placeable pseudo-element: a vertical divider. May appear multiple times in a layout. */

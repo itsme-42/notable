@@ -81,6 +81,10 @@ private fun ToolbarMenuContent(
             onAction(ToolbarAction.NavigateToLibrary)
             onAction(ToolbarAction.ToggleMenu)
         }
+        // ToggleQuickMenu closes this menu too.
+        MenuItem(
+            stringResource(if (uiState.isQuickMenuOpen) R.string.quick_menu_hide else R.string.quick_menu_show)
+        ) { onAction(ToolbarAction.ToggleQuickMenu) }
         DividerCentered()
 
         // Page exports

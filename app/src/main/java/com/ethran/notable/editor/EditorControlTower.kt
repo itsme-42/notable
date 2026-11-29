@@ -281,6 +281,30 @@ class EditorControlTower(
         viewModel.onToolbarAction(ToolbarAction.ToggleToolbar)
     }
 
+    override fun toggleQuickMenu() {
+        viewModel.onToolbarAction(ToolbarAction.ToggleQuickMenu)
+    }
+
+    /**
+     * One zoom step about the view's centre, as a pinch of one sample: [factor] > 1 zooms in.
+     * Goes through the same transform path as a pinch, so it snaps to the fit or 100% when close.
+     */
+    fun zoomStep(factor: Float) {
+        val token = beginTransform()
+        val center = Offset(page.viewWidth / 2f, page.viewHeight / 2f)
+        requestTransform(token, Offset.Zero, factor, center)
+        settleTransform(token)
+    }
+
+    /**
+     * Scrolls by [fraction] of the view's height: positive shows content further down. A step, not
+     * a fling, so the e-ink panel redraws once per tap.
+     */
+    fun scrollStep(fraction: Float) {
+        // requestScroll moves the content like a dragging finger: dragging up reveals what's below.
+        requestScroll(Offset(0f, -fraction * page.viewHeight))
+    }
+
     fun getSnapshotOfSelectionState(): SelectionState {
         return viewModel.selectionState
     }

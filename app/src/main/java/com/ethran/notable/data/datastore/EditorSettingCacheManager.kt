@@ -31,6 +31,8 @@ class EditorSettingCacheManager
     data class EditorSettings(
         val version: Int = persistVersion,
         val isToolbarOpen: Boolean,
+        // Defaulted so caches written before the quick menu existed still decode.
+        val isQuickMenuOpen: Boolean = false,
         val penPresetId: String,
         val eraser: Eraser? = Eraser.PEN,
         val mode: Mode
