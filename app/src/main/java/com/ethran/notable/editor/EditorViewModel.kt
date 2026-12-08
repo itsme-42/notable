@@ -188,7 +188,7 @@ sealed class ToolbarAction {
     /** Open the model/style dialog, whatever the redraw mode setting says. */
     object RedrawSketchesAsk : ToolbarAction()
     /** Redraw the page's sketches with [model] in [style] (from the dialog). */
-    data class RunRedraw(val model: RedrawModel, val style: RedrawStyle) : ToolbarAction()
+    data class RunRedraw(val model: RedrawModel, val style: RedrawStyle, val note: String = "") : ToolbarAction()
     object CloseRedrawDialog : ToolbarAction()
     data class ToggleEraserMenu(val isOpen: Boolean) : ToolbarAction()
     data class ToggleFitModeMenu(val isOpen: Boolean) : ToolbarAction()
@@ -453,7 +453,8 @@ class EditorViewModel @Inject constructor(
                 viewModelScope.launch(Dispatchers.IO) {
                     recognitionSettingsStore.update { it.copy(redrawModel = action.model, redrawStyle = action.style) }
                 }
-                runRedraw(action.model, action.style)
+                _redrawState.update { it.copy(note = action.note) }
+                runRedraw(action.model, action.style, action.note)
             }
             ToolbarAction.CloseRedrawDialog -> _toolbarState.update { it.copy(isRedrawDialogOpen = false) }
 
@@ -701,6 +702,8 @@ class EditorViewModel @Inject constructor(
         val busy: Boolean = false,
         val model: RedrawModel = RedrawModel.FABLE,
         val style: RedrawStyle = RedrawStyle.AUTO,
+        /** The free-text request last typed in the dialog (kept for this session only). */
+        val note: String = "",
     )
 
     private val _redrawState = MutableStateFlow(RedrawUiState())
@@ -722,13 +725,13 @@ class EditorViewModel @Inject constructor(
         }
     }
 
-    private fun runRedraw(model: RedrawModel, style: RedrawStyle) {
+    private fun runRedraw(model: RedrawModel, style: RedrawStyle, note: String = "") {
         val pageId = _toolbarState.value.pageId ?: return
         if (_redrawState.value.busy) return
         _redrawState.update { it.copy(busy = true) }
         showHint(context.getString(R.string.redraw_working, model.label), 60_000)
         viewModelScope.launch(Dispatchers.IO) {
-            val result = sketchRedrawService.redraw(pageId, shownStrokes(pageId), model, style)
+            val result = sketchRedrawService.redraw(pageId, shownStrokes(pageId), model, style, note)
             _redrawState.update { it.copy(busy = false) }
             when (result) {
                 is AppResult.Error -> showHint(result.error.userMessage, 5000)

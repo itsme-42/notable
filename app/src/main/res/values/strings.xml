@@ -338,6 +338,8 @@
     <string name="redraw_explain">NanoClaw redraws the drawings on this page. Handwriting stays as it is. One undo puts the originals back.</string>
     <string name="redraw_model">Model</string>
     <string name="redraw_style">Style</string>
+    <string name="redraw_note">Your request (optional)</string>
+    <string name="redraw_note_hint">e.g. make the left one a robot, add a smile, only the house…</string>
     <string name="redraw_model_haiku_hint">Fastest, simple shapes</string>
     <string name="redraw_model_sonnet_hint">Balanced</string>
     <string name="redraw_model_opus_hint">Good drawings, slow</string>

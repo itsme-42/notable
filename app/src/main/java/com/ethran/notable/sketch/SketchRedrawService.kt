@@ -40,8 +40,9 @@ import javax.inject.Singleton
  *     Authorization: Bearer {token}
  *     multipart/form-data:
  *       image  page.png   black ink on white ([renderInk])
- *       meta   JSON       {"pageId", "model": haiku|sonnet|opus, "style": auto|clean|diagram|
- *                          illustration|minimal, "width", "height", "strokes": [[id, x0, y0, x1, y1]]}
+ *       meta   JSON       {"pageId", "model": haiku|sonnet|opus|fable, "style": auto|clean|diagram|
+ *                          illustration|minimal, "width", "height", "strokes": [[id, x0, y0, x1, y1]],
+ *                          "note": the person's own request (optional)}
  *     200 {"guess", "style", "items": [{"label", "replace": [ids], "svg"}]}   image pixels
  */
 @Singleton
@@ -74,6 +75,7 @@ class SketchRedrawService @Inject constructor(
         strokes: List<Stroke>,
         model: RedrawModel,
         style: RedrawStyle,
+        note: String = "",
     ): AppResult<RedrawPlan, DomainError> {
         val settings = settingsStore.get()
         val base = settings.nanoClawUrl.trim().trimEnd('/')
@@ -97,6 +99,7 @@ class SketchRedrawService @Inject constructor(
                 put("pageId", pageId)
                 put("model", model.wire)
                 put("style", style.wire)
+                if (note.isNotBlank()) put("note", note.trim())
                 put("width", frame.width)
                 put("height", frame.height)
                 put("strokes", JsonArray(SketchPlanner.boxes(candidates, frame).map { b ->

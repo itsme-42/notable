@@ -12,7 +12,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +72,7 @@ fun RedrawDialog(viewModel: EditorViewModel) {
     val state by viewModel.redrawState.collectAsStateWithLifecycle()
     var model by remember(state.model) { mutableStateOf(state.model) }
     var style by remember(state.style) { mutableStateOf(state.style) }
+    var note by remember(state.note) { mutableStateOf(state.note) }
     val onAction = viewModel::onToolbarAction
 
     Box(
@@ -83,6 +88,7 @@ fun RedrawDialog(viewModel: EditorViewModel) {
                 .background(Color.White)
                 .border(2.dp, Color.Black, RectangleShape)
                 .noRippleClickable { } // taps inside don't close it
+                .verticalScroll(rememberScrollState())
                 .padding(20.dp),
         ) {
             Text(stringResource(R.string.redraw_title), fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -106,13 +112,25 @@ fun RedrawDialog(viewModel: EditorViewModel) {
                 }
             }
 
+            Spacer(Modifier.height(12.dp))
+            Text(stringResource(R.string.redraw_note), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it.take(600) },
+                placeholder = { Text(stringResource(R.string.redraw_note_hint), fontSize = 15.sp) },
+                textStyle = TextStyle(fontSize = 17.sp),
+                minLines = 2,
+                maxLines = 4,
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            )
+
             Spacer(Modifier.height(18.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
                 DialogButton(stringResource(R.string.redraw_cancel), bold = false) {
                     onAction(ToolbarAction.CloseRedrawDialog)
                 }
                 DialogButton(stringResource(R.string.redraw_go), bold = true) {
-                    onAction(ToolbarAction.RunRedraw(model, style))
+                    onAction(ToolbarAction.RunRedraw(model, style, note))
                 }
             }
         }
