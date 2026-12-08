@@ -42,72 +42,179 @@ object SketchNeatener {
 
     // ---- Classification -------------------------------------------------------------------
 
+    /** A path turning at least this much (degrees, over a short window) has a corner there. */
+    private const val CORNER_DEG = 45.0
+
+    /** Open strokes measure turning over at least this many px, so a rounded corner still counts. */
+    private const val OPEN_SPAN = 16f
+
+    /** A straight edge fitted through drawn points: a point on it, its unit direction. */
+    private class Edge(val cx: Float, val cy: Float, val dx: Float, val dy: Float) {
+        fun project(p: Pt): Pt {
+            val t = (p.x - cx) * dx + (p.y - cy) * dy
+            return Pt(cx + t * dx, cy + t * dy)
+        }
+
+        /** Where this edge meets [o], or null when they are nearly parallel. */
+        fun meet(o: Edge): Pt? {
+            val cross = dx * o.dy - dy * o.dx
+            if (abs(cross) < 0.17f) return null // under ~10°
+            val t = ((o.cx - cx) * o.dy - (o.cy - cy) * o.dx) / cross
+            return Pt(cx + t * dx, cy + t * dy)
+        }
+    }
+
     fun redraw(input: List<Pt>): NeatPath {
         val pts = input.zipWithNext().filter { (a, b) -> a != b }.map { it.first } + listOfNotNull(input.lastOrNull())
         if (pts.size < 3) return NeatPath(NeatShape.UNCHANGED, emptyList())
         val diag = diagonal(pts)
         if (diag < MIN_SIZE) return NeatPath(NeatShape.UNCHANGED, emptyList())
-        val length = pathLength(pts)
-        val r = resample(pts, (length / 4f).roundToInt().coerceIn(32, 256))
-
-        val closed = dist(pts.first(), pts.last()) < max(0.2f * diag, 10f) && length > 1.8f * diag
-        return if (closed) redrawClosed(r, diag) else redrawOpen(r, diag)
+        val closeAt = closingIndex(pts, diag)
+        return if (closeAt != null) redrawClosed(pts.subList(0, closeAt + 1))
+        else redrawOpen(pts)
     }
 
-    private fun redrawOpen(r: List<Pt>, diag: Float): NeatPath {
-        val a = r.first()
-        val b = r.last()
-        val chord = dist(a, b)
-        if (chord > 0.5f * diag && isStraight(r, 0, r.lastIndex)) {
-            val (s, e) = snapAngle(a, b)
-            return NeatPath(NeatShape.LINE, densify(listOf(s, e)))
+    /**
+     * For a stroke that comes back to its start: the index where it does, so a tail running past
+     * the start is cut off. Null for an open stroke.
+     */
+    private fun closingIndex(p: List<Pt>, diag: Float): Int? {
+        val cum = cumulative(p)
+        val total = cum.last()
+        if (total < 1.8f * diag) return null
+        var best = -1
+        var bestD = Float.MAX_VALUE
+        for (i in p.indices) {
+            if (cum[i] < 0.6f * total) continue
+            val d = dist(p[i], p[0])
+            if (d < bestD) {
+                bestD = d
+                best = i
+            }
         }
-        val corners = rdp(r, max(0.04f * diag, 4f))
-        if (corners.size in 3..7 && corners.zipWithNext().all { (i, j) -> isStraight(r, i, j) }) {
-            return NeatPath(NeatShape.POLYLINE, densify(corners.map { r[it] }))
+        return if (best >= 0 && bestD < max(0.2f * diag, 10f)) best else null
+    }
+
+    private fun redrawOpen(p: List<Pt>): NeatPath {
+        val length = pathLength(p)
+        val r0 = resample(p, (length / 4f).roundToInt().coerceIn(32, 256))
+        val m0 = window(r0, OPEN_SPAN)
+        // A sharp turn right at either end is a pen-down or lift-off hook: cut it off.
+        val hook = max(2 * m0, (r0.size * 0.1f).roundToInt())
+        val raw = findCorners(r0, closed = false, m = m0)
+        val from = raw.filter { it <= hook }.maxOrNull() ?: 0
+        val to = raw.filter { it >= r0.lastIndex - hook }.minOrNull() ?: r0.lastIndex
+        val r = if (from == 0 && to == r0.lastIndex) r0
+        else resample(r0.subList(from, to + 1), (to - from + 1).coerceAtLeast(2))
+        val m = window(r, OPEN_SPAN)
+        val corners = if (r === r0) raw else findCorners(r, closed = false, m = m)
+        if (corners.size <= 5) {
+            val bounds = listOf(0) + corners + r.lastIndex
+            val edges = bounds.zipWithNext().map { (a, b) ->
+                fitEdge(r, a, b, closed = false, m = m, trimStart = true, trimEnd = true) ?: return NeatPath(NeatShape.SMOOTH, smooth(r, closed = false))
+            }
+            val start = edges.first().project(r.first())
+            val end = edges.last().project(r.last())
+            if (edges.size == 1) {
+                val (s, e) = snapAngle(start, end)
+                return NeatPath(NeatShape.LINE, densify(listOf(s, e)))
+            }
+            val inner = edges.zipWithNext().mapIndexed { k, (e1, e2) -> e1.meet(e2) ?: r[corners[k]] }
+            return NeatPath(NeatShape.POLYLINE, densify(listOf(start) + inner + end))
         }
         return NeatPath(NeatShape.SMOOTH, smooth(r, closed = false))
     }
 
-    private fun redrawClosed(r0: List<Pt>, diag: Float): NeatPath {
-        // Treat the loop as exactly closed.
-        val r = r0.dropLast(1) + r0.first()
-
-        polygonCorners(r, diag)?.let { corners ->
-            val pts = corners.map { r[it] }
-            val rect = if (pts.size == 4) rectangle(pts) else null
-            return if (rect != null) NeatPath(NeatShape.RECTANGLE, densify(rect + rect.first()))
-            else NeatPath(NeatShape.POLYGON, densify(pts + pts.first()))
+    private fun redrawClosed(p: List<Pt>): NeatPath {
+        val n = 128
+        val ring = resample(p + p.first(), n + 1).dropLast(1) // n distinct points around the loop
+        val m = window(ring + ring.first())
+        val corners = findCorners(ring, closed = true, m = m)
+        if (corners.size in 3..6) {
+            val edges = (corners + corners.first()).zipWithNext().map { (a, b) ->
+                fitEdge(ring, a, b, closed = true, m = m, trimStart = true, trimEnd = true)
+            }
+            if (edges.all { it != null }) {
+                val e = edges.filterNotNull()
+                // Corner k joins the edge arriving at it (k-1) and the one leaving it (k).
+                val pts = corners.indices.map { k -> e[(k + e.size - 1) % e.size].meet(e[k]) ?: ring[corners[k]] }
+                val rect = if (pts.size == 4) rectangle(pts) else null
+                return if (rect != null) NeatPath(NeatShape.RECTANGLE, densify(rect + rect.first()))
+                else NeatPath(NeatShape.POLYGON, densify(pts + pts.first()))
+            }
+            // Corners but bent edges: a shaky small loop can still be a clean ellipse; anything
+            // looser is not forced into one.
+            fitEllipse(ring + ring.first(), maxMisfit = 0.06)?.let { return it }
+            return NeatPath(NeatShape.SMOOTH, smooth(ring + ring.first(), closed = true))
         }
-
-        fitEllipse(r)?.let { return it }
-        return NeatPath(NeatShape.SMOOTH, smooth(r, closed = true))
+        fitEllipse(ring + ring.first())?.let { return it }
+        return NeatPath(NeatShape.SMOOTH, smooth(ring + ring.first(), closed = true))
     }
 
-    /** Indices of a closed path's corners, if it is a polygon of 3 to 6 straight edges. */
-    private fun polygonCorners(r: List<Pt>, diag: Float): List<Int>? {
-        val far = r.indices.maxBy { dist(r[it], r.first()) }
-        val eps = max(0.04f * diag, 4f)
-        val first = rdp(r.subList(0, far + 1), eps)
-        val second = rdp(r.subList(far, r.size), eps).map { it + far }
-        var corners = (first + second.drop(1)).dropLast(1) // the last index repeats the first point
-        // The stroke's start is arbitrary: drop it when it is not a real corner.
-        if (corners.size > 3 && turn(r[corners.last()], r[corners[0]], r[corners[1]]) < 25.0) {
-            corners = corners.drop(1)
+    /** Half-width (in points) of the window corners are measured over: ~3% of the path, ≥ [minSpan] px. */
+    private fun window(r: List<Pt>, minSpan: Float = 10f): Int {
+        val spacing = pathLength(r) / (r.size - 1)
+        return maxOf(2, r.size / 32, kotlin.math.ceil(minSpan / spacing).toInt())
+    }
+
+    /** Indices where the path turns sharply, strongest first then in path order; one per corner. */
+    private fun findCorners(r: List<Pt>, closed: Boolean, m: Int): List<Int> {
+        val n = r.size
+        fun at(i: Int) = if (closed) r[((i % n) + n) % n] else r[i]
+        val range = if (closed) 0 until n else m until n - m
+        if (range.isEmpty()) return emptyList()
+        val t = DoubleArray(n)
+        for (i in range) t[i] = turn(at(i - m), at(i), at(i + m))
+        fun gap(a: Int, b: Int) = abs(a - b).let { if (closed) min(it, n - it) else it }
+        val chosen = mutableListOf<Int>()
+        for (c in range.filter { t[it] >= CORNER_DEG }.sortedByDescending { t[it] }) {
+            if (chosen.none { gap(it, c) <= 2 * m }) chosen += c
         }
-        if (corners.size !in 3..6) return null
-        val loop = corners + corners.first()
-        val ok = loop.zipWithNext().all { (i, j) ->
-            if (j > i) isStraight(r, i, j) else isStraight(r.subList(i, r.size) + r.subList(1, j + 1), 0, r.size - i + j - 1)
+        return chosen.sorted()
+    }
+
+    /**
+     * The straight line through the points from [a] to [b] (wrapping for a closed ring), leaving
+     * out [m] points at trimmed ends where a rounded corner or a hook bends away. Null if those
+     * points do not lie close to a line.
+     */
+    private fun fitEdge(r: List<Pt>, a: Int, b: Int, closed: Boolean, m: Int, trimStart: Boolean, trimEnd: Boolean): Edge? {
+        val n = r.size
+        val span = if (closed) ((b - a) % n + n) % n else b - a
+        var from = if (trimStart) m else 0
+        var to = span - if (trimEnd) m else 0
+        if (to - from < 3) {
+            from = min(1, span)
+            to = max(from, span - 1)
         }
-        return if (ok) corners else null
+        val pts = (from..to).map { r[((a + it) % n + n) % n] }
+        if (pts.size < 2) return null
+        val mx = pts.sumOf { it.x.toDouble() } / pts.size
+        val my = pts.sumOf { it.y.toDouble() } / pts.size
+        var sxx = 0.0
+        var syy = 0.0
+        var sxy = 0.0
+        for (p in pts) {
+            val dx = p.x - mx
+            val dy = p.y - my
+            sxx += dx * dx
+            syy += dy * dy
+            sxy += dx * dy
+        }
+        val theta = 0.5 * atan2(2 * sxy, sxx - syy)
+        val edge = Edge(mx.toFloat(), my.toFloat(), cos(theta).toFloat(), sin(theta).toFloat())
+        val len = dist(r[a], r[((b % n) + n) % n])
+        val off = pts.map { dist(it, edge.project(it)) }
+        val rms = sqrt(off.sumOf { (it * it).toDouble() } / off.size)
+        val ok = rms <= 0.03 * len + 1.0 && off.max() <= 0.08f * len + 2.5f
+        return if (ok) edge else null
     }
 
     /** A regular rectangle for four corners whose angles are all near 90°, else null. */
     private fun rectangle(c: List<Pt>): List<Pt>? {
         for (i in 0 until 4) {
             val angle = 180.0 - turn(c[(i + 3) % 4], c[i], c[(i + 1) % 4])
-            if (abs(angle - 90.0) > 18.0) return null
+            if (abs(angle - 90.0) > 20.0) return null
         }
         // Mean edge direction, modulo 90°.
         var sx = 0.0
@@ -138,7 +245,7 @@ object SketchNeatener {
         return ordered.drop(start) + ordered.take(start)
     }
 
-    private fun fitEllipse(r: List<Pt>): NeatPath? {
+    private fun fitEllipse(r: List<Pt>, maxMisfit: Double = 0.12): NeatPath? {
         val n = r.size - 1 // the last point repeats the first
         val mx = r.take(n).sumOf { it.x.toDouble() } / n
         val my = r.take(n).sumOf { it.y.toDouble() } / n
@@ -170,7 +277,7 @@ object SketchNeatener {
             val k = sqrt(((us[i] - cu) / a) * ((us[i] - cu) / a) + ((vs[i] - cv) / b) * ((vs[i] - cv) / b))
             abs(k - 1)
         } / us.size
-        if (misfit > 0.12) return null
+        if (misfit > maxMisfit) return null
         val circle = min(a, b) / max(a, b) >= 0.82
         if (circle) {
             a = (a + b) / 2
@@ -304,14 +411,6 @@ object SketchNeatener {
         if (len2 == 0f) return dist(p, a)
         val t = (((p.x - a.x) * dx + (p.y - a.y) * dy) / len2).coerceIn(0f, 1f)
         return hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
-    }
-
-    /** Whether the points from [i] to [j] lie close to the straight segment between them. */
-    private fun isStraight(r: List<Pt>, i: Int, j: Int): Boolean {
-        val a = r[i]
-        val b = r[j]
-        val tol = max(0.05f * dist(a, b), 3f)
-        return (i..j).all { segDist(r[it], a, b) <= tol }
     }
 
     /** The turn at [b], in degrees: 0 when a–b–c is straight, 180 when it doubles back. */
