@@ -5,7 +5,9 @@ import android.graphics.Bitmap
 import android.graphics.Rect
 import androidx.compose.ui.geometry.Offset
 import com.ethran.notable.data.model.FitMode
+import com.ethran.notable.R
 import com.ethran.notable.editor.canvas.CanvasEventBus
+import com.ethran.notable.editor.neaten.SketchNeatener
 import com.ethran.notable.editor.state.ClipboardStore
 import com.ethran.notable.editor.state.History
 import com.ethran.notable.editor.state.Mode
@@ -13,6 +15,7 @@ import com.ethran.notable.editor.state.Operation
 import com.ethran.notable.editor.state.PlacementMode
 import com.ethran.notable.editor.state.SelectionState
 import com.ethran.notable.editor.utils.offsetStroke
+import com.ethran.notable.editor.utils.strokeBounds
 import com.ethran.notable.editor.utils.refreshScreen
 import com.ethran.notable.editor.utils.selectImagesAndStrokes
 import com.ethran.notable.editor.utils.selectContentInRectangle
@@ -404,6 +407,42 @@ class EditorControlTower(
         scope.launch {
             CanvasEventBus.refreshUi.emit(Unit)
         }
+    }
+
+    /**
+     * Redraws the selected strokes in a steadier form (straight lines, clean corners, regular
+     * shapes, smoothed curves) in place, as one undo step, and keeps them selected.
+     */
+    fun neatenSelection() {
+        val selection = viewModel.selectionState
+        val strokeIds = selection.selectedStrokes?.map { it.id }.orEmpty()
+        if (strokeIds.isEmpty()) return
+        val imageIds = selection.selectedImages?.map { it.id }.orEmpty()
+        // Land a pending move or paste first, so we work on the strokes as they lie on the page.
+        selection.applySelectionDisplaceAndCommit(page, history)
+        val originals = page.getStrokes(strokeIds).filterNotNull()
+        val neat = SketchNeatener.neaten(originals)
+        if (neat.isEmpty()) {
+            showHint(page.context.getString(R.string.neaten_nothing))
+            return
+        }
+        val changedIds = neat.map { it.id }.toSet()
+        page.updateStrokes(neat)
+        history.addOperationsToHistory(
+            page.currentPageId,
+            listOf(Operation.UpdateStroke(originals.filter { it.id in changedIds }))
+        )
+        val area = strokeBounds(originals).apply { union(strokeBounds(neat)) }
+        page.drawAreaPageCoordinates(area)
+        selection.reset()
+        selectImagesAndStrokes(
+            scope = scope,
+            page = page,
+            viewModel = viewModel,
+            imagesToSelect = page.getImages(imageIds).filterNotNull(),
+            strokesToSelect = page.getStrokes(strokeIds).filterNotNull(),
+        )
+        showHint(page.context.resources.getQuantityString(R.plurals.neaten_done, neat.size, neat.size))
     }
 
     fun duplicateSelection() {

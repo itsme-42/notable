@@ -36,6 +36,7 @@ import com.ethran.notable.ui.noRippleClickable
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Clipboard
 import compose.icons.feathericons.Copy
+import compose.icons.feathericons.PenTool
 import compose.icons.feathericons.Scissors
 import compose.icons.feathericons.Share2
 
@@ -102,7 +103,8 @@ fun SelectedBitmap(
 
         // TODO: improve this code
 
-        val buttonCount = if (selectionState.isResizable()) 7 else 5
+        val canNeaten = !selectionState.selectedStrokes.isNullOrEmpty()
+        val buttonCount = (if (selectionState.isResizable()) 7 else 5) + (if (canNeaten) 1 else 0)
         val toolbarPadding = 4
 
         // If we can calculate offset of buttons show selection handling tools
@@ -148,6 +150,14 @@ fun SelectedBitmap(
                             iconId = R.drawable.minus,
                             isSelected = false,
                             onSelect = { controlTower.changeSizeOfSelection(-10) },
+                            modifier = Modifier.height(BUTTON_SIZE.dp)
+                        )
+                    }
+                    if (canNeaten) {
+                        ToolbarButton(
+                            vectorIcon = FeatherIcons.PenTool,
+                            isSelected = false,
+                            onSelect = { controlTower.neatenSelection() },
                             modifier = Modifier.height(BUTTON_SIZE.dp)
                         )
                     }

@@ -326,4 +326,10 @@
     <string name="page_orientation_portrait">Portrait</string>
     <string name="page_orientation_landscape">Landscape</string>
 
+    <string name="neaten_selection">Neaten sketch</string>
+    <string name="neaten_nothing">Nothing to neaten: select larger drawn strokes</string>
+    <plurals name="neaten_done">
+        <item quantity="one">Neatened %d stroke</item>
+        <item quantity="other">Neatened %d strokes</item>
+    </plurals>
 </resources>
