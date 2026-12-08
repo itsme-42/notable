@@ -53,6 +53,7 @@ fun redrawModelHint(model: RedrawModel): String = stringResource(
         RedrawModel.HAIKU -> R.string.redraw_model_haiku_hint
         RedrawModel.SONNET -> R.string.redraw_model_sonnet_hint
         RedrawModel.OPUS -> R.string.redraw_model_opus_hint
+        RedrawModel.FABLE -> R.string.redraw_model_fable_hint
     }
 )
 

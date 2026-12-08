@@ -33,6 +33,7 @@ import compose.icons.feathericons.ChevronDown
 import compose.icons.feathericons.ChevronLeft
 import compose.icons.feathericons.ChevronRight
 import compose.icons.feathericons.ChevronUp
+import compose.icons.feathericons.Sliders
 import compose.icons.feathericons.RefreshCcw
 import compose.icons.feathericons.Type
 import compose.icons.feathericons.X
@@ -52,7 +53,7 @@ private const val SCROLL_STEP = 0.8f
 /** One button of the quick menu. Order here is order on screen. */
 private enum class QuickMenuItem {
     ZOOM_IN, ZOOM_OUT, SCROLL_UP, SCROLL_DOWN, UNDO, REDO, PREVIOUS_PAGE, NEXT_PAGE, PEN_ERASER,
-    RESET_VIEW, TEXT_VIEW, REDRAW, CLOSE,
+    RESET_VIEW, TEXT_VIEW, REDRAW, REDRAW_ASK, CLOSE,
 }
 
 /**
@@ -114,6 +115,7 @@ fun QuickMenu(
                         QuickMenuItem.RESET_VIEW -> viewModel.onToolbarAction(ToolbarAction.ResetView)
                         QuickMenuItem.TEXT_VIEW -> viewModel.onToolbarAction(ToolbarAction.ToggleTextView)
                         QuickMenuItem.REDRAW -> viewModel.onToolbarAction(ToolbarAction.RedrawSketches)
+                        QuickMenuItem.REDRAW_ASK -> viewModel.onToolbarAction(ToolbarAction.RedrawSketchesAsk)
                         QuickMenuItem.CLOSE -> viewModel.onToolbarAction(ToolbarAction.ToggleQuickMenu)
                     }
                 }
@@ -140,6 +142,7 @@ private fun QuickMenuButton(item: QuickMenuItem, mode: Mode, isBookActive: Boole
         QuickMenuItem.RESET_VIEW -> { vector = FeatherIcons.RefreshCcw; description = stringResource(R.string.toolbar_element_reset_view) }
         QuickMenuItem.TEXT_VIEW -> { vector = FeatherIcons.Type; description = stringResource(R.string.toolbar_element_text_view) }
         QuickMenuItem.REDRAW -> { vector = FeatherIcons.Zap; description = stringResource(R.string.redraw_menu) }
+        QuickMenuItem.REDRAW_ASK -> { vector = FeatherIcons.Sliders; description = stringResource(R.string.redraw_menu_ask) }
         QuickMenuItem.CLOSE -> { vector = FeatherIcons.X; description = stringResource(R.string.quick_menu_close) }
     }
     // Page turns only exist inside a notebook; elsewhere the buttons stay (fixed layout, fixed pen

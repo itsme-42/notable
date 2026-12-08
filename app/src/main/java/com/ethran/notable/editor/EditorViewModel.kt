@@ -185,6 +185,8 @@ sealed class ToolbarAction {
     object ShareMirrorText : ToolbarAction()
     /** Redraw the page's sketches: right away in automatic mode, else open the model/style dialog. */
     object RedrawSketches : ToolbarAction()
+    /** Open the model/style dialog, whatever the redraw mode setting says. */
+    object RedrawSketchesAsk : ToolbarAction()
     /** Redraw the page's sketches with [model] in [style] (from the dialog). */
     data class RunRedraw(val model: RedrawModel, val style: RedrawStyle) : ToolbarAction()
     object CloseRedrawDialog : ToolbarAction()
@@ -444,7 +446,8 @@ class EditorViewModel @Inject constructor(
             is ToolbarAction.SaveMirrorText -> saveMirrorText(action.text)
             ToolbarAction.CopyMirrorText -> copyMirrorText()
             ToolbarAction.ShareMirrorText -> shareMirrorText()
-            ToolbarAction.RedrawSketches -> requestRedraw()
+            ToolbarAction.RedrawSketches -> requestRedraw(ask = false)
+            ToolbarAction.RedrawSketchesAsk -> requestRedraw(ask = true)
             is ToolbarAction.RunRedraw -> {
                 _toolbarState.update { it.copy(isRedrawDialogOpen = false) }
                 viewModelScope.launch(Dispatchers.IO) {
@@ -696,14 +699,14 @@ class EditorViewModel @Inject constructor(
 
     data class RedrawUiState(
         val busy: Boolean = false,
-        val model: RedrawModel = RedrawModel.SONNET,
+        val model: RedrawModel = RedrawModel.FABLE,
         val style: RedrawStyle = RedrawStyle.AUTO,
     )
 
     private val _redrawState = MutableStateFlow(RedrawUiState())
     val redrawState: StateFlow<RedrawUiState> = _redrawState.asStateFlow()
 
-    private fun requestRedraw() {
+    private fun requestRedraw(ask: Boolean) {
         _toolbarState.update { it.copy(isMenuOpen = false) }
         if (_redrawState.value.busy) {
             showHint(context.getString(R.string.redraw_busy), 2000)
@@ -712,7 +715,7 @@ class EditorViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             val settings = recognitionSettingsStore.get()
             _redrawState.update { it.copy(model = settings.redrawModel, style = settings.redrawStyle) }
-            when (settings.redrawMode) {
+            when (if (ask) RedrawMode.ASK else settings.redrawMode) {
                 RedrawMode.AUTO -> runRedraw(settings.redrawModel, RedrawStyle.AUTO)
                 RedrawMode.ASK -> _toolbarState.update { it.copy(isRedrawDialogOpen = true) }
             }

@@ -36,6 +36,7 @@ enum class RedrawModel(val wire: String, val label: String) {
     HAIKU("haiku", "Haiku"),
     SONNET("sonnet", "Sonnet"),
     OPUS("opus", "Opus"),
+    FABLE("fable", "Fable"),
 }
 
 /** How the sketch agent redraws; [AUTO] lets it guess what was drawn and pick. */
@@ -50,7 +51,7 @@ data class RecognitionSettings(
     /** Bearer token for the channel. Stored encrypted (Android Keystore); plain only in memory. */
     val nanoClawToken: String = "",
     val redrawMode: RedrawMode = RedrawMode.AUTO,
-    val redrawModel: RedrawModel = RedrawModel.SONNET,
+    val redrawModel: RedrawModel = RedrawModel.FABLE,
     /** The style last picked when asking; automatic mode always uses [RedrawStyle.AUTO]. */
     val redrawStyle: RedrawStyle = RedrawStyle.AUTO,
 )

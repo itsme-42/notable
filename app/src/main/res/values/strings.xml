@@ -333,13 +333,15 @@
         <item quantity="other">Neatened %d strokes</item>
     </plurals>
     <string name="redraw_menu">Redraw sketches (AI)</string>
+    <string name="redraw_menu_ask">Redraw sketches: pick model and style…</string>
     <string name="redraw_title">Redraw sketches</string>
     <string name="redraw_explain">NanoClaw redraws the drawings on this page. Handwriting stays as it is. One undo puts the originals back.</string>
     <string name="redraw_model">Model</string>
     <string name="redraw_style">Style</string>
     <string name="redraw_model_haiku_hint">Fastest, simple shapes</string>
     <string name="redraw_model_sonnet_hint">Balanced</string>
-    <string name="redraw_model_opus_hint">Best drawings, slowest</string>
+    <string name="redraw_model_opus_hint">Good drawings, slow</string>
+    <string name="redraw_model_fable_hint">Best redraws (recommended), about a minute</string>
     <string name="redraw_style_auto">Auto: guess what it is and pick</string>
     <string name="redraw_style_clean">Clean: same drawing, steadier lines</string>
     <string name="redraw_style_diagram">Diagram: precise and aligned</string>
