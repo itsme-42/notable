@@ -30,6 +30,8 @@ import com.ethran.notable.recognition.RecognitionEngine
 import com.ethran.notable.recognition.RecognitionLanguage
 import com.ethran.notable.recognition.RecognitionSettings
 import com.ethran.notable.recognition.RecognitionSettingsStore
+import com.ethran.notable.recognition.RedrawMode
+import com.ethran.notable.recognition.RedrawModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -132,6 +134,29 @@ fun HandwritingSettings(
                 onClick = { onChange { it.copy(nanoClawUrl = url.trim(), nanoClawToken = token.trim()) } },
             ) { Text(stringResource(R.string.handwriting_save)) }
         }
+        SettingsDivider()
+
+        // Sketch redraw uses the same NanoClaw address and token.
+        Text(
+            stringResource(R.string.redraw_settings_title),
+            style = MaterialTheme.typography.h6,
+            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp, start = 4.dp),
+        )
+        SelectorRow(
+            label = stringResource(R.string.redraw_settings_mode),
+            options = listOf(
+                RedrawMode.AUTO to stringResource(R.string.redraw_mode_auto),
+                RedrawMode.ASK to stringResource(R.string.redraw_mode_ask),
+            ),
+            value = settings.redrawMode,
+            onValueChange = { mode -> onChange { it.copy(redrawMode = mode) } },
+        )
+        SelectorRow(
+            label = stringResource(R.string.redraw_settings_model),
+            options = RedrawModel.entries.map { it to it.label },
+            value = settings.redrawModel,
+            onValueChange = { model -> onChange { it.copy(redrawModel = model) } },
+        )
         SettingsDivider()
     }
 }

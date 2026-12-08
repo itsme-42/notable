@@ -332,4 +332,29 @@
         <item quantity="one">Neatened %d stroke</item>
         <item quantity="other">Neatened %d strokes</item>
     </plurals>
+    <string name="redraw_menu">Redraw sketches (AI)</string>
+    <string name="redraw_title">Redraw sketches</string>
+    <string name="redraw_explain">NanoClaw redraws the drawings on this page. Handwriting stays as it is. One undo puts the originals back.</string>
+    <string name="redraw_model">Model</string>
+    <string name="redraw_style">Style</string>
+    <string name="redraw_model_haiku_hint">Fastest, simple shapes</string>
+    <string name="redraw_model_sonnet_hint">Balanced</string>
+    <string name="redraw_model_opus_hint">Best drawings, slowest</string>
+    <string name="redraw_style_auto">Auto: guess what it is and pick</string>
+    <string name="redraw_style_clean">Clean: same drawing, steadier lines</string>
+    <string name="redraw_style_diagram">Diagram: precise and aligned</string>
+    <string name="redraw_style_illustration">Illustration: a nicer drawing of it</string>
+    <string name="redraw_style_minimal">Minimal: simple icon</string>
+    <string name="redraw_cancel">Cancel</string>
+    <string name="redraw_go">Redraw page</string>
+    <string name="redraw_working">Redrawing sketches with %1$s…</string>
+    <string name="redraw_busy">Already redrawing this page…</string>
+    <string name="redraw_nothing">No sketches to redraw (%1$s)</string>
+    <string name="redraw_done">Redrew: %1$s. Undo to get the originals back.</string>
+    <string name="redraw_page_changed">The page changed while redrawing; nothing was replaced. Try again.</string>
+    <string name="redraw_settings_title">Sketch redraw (NanoClaw)</string>
+    <string name="redraw_settings_mode">When I tap Redraw</string>
+    <string name="redraw_mode_auto">Automatic</string>
+    <string name="redraw_mode_ask">Ask model and style</string>
+    <string name="redraw_settings_model">Model</string>
 </resources>

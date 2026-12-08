@@ -21,6 +21,8 @@ import com.ethran.notable.editor.state.ClipboardStore
 import com.ethran.notable.editor.ui.EditorSurface
 import com.ethran.notable.editor.ui.HorizontalScrollIndicator
 import com.ethran.notable.editor.ui.QuickMenu
+import com.ethran.notable.R
+import com.ethran.notable.editor.ui.RedrawDialog
 import com.ethran.notable.editor.ui.TextMirrorPanel
 import com.ethran.notable.editor.ui.ScrollIndicator
 import com.ethran.notable.editor.ui.SelectedBitmap
@@ -180,6 +182,17 @@ fun EditorView(
                     is CanvasCommand.CopyImageToCanvas -> {
                         CanvasEventBus.addImageByUri.value = command.uri
                     }
+
+                    is CanvasCommand.ApplyRedraw -> {
+                        val plan = command.plan
+                        val text = if (editorControlTower.applyRedraw(plan))
+                            context.getString(
+                                R.string.redraw_done,
+                                plan.labels.distinct().joinToString(", ").ifBlank { plan.guess }
+                            )
+                        else context.getString(R.string.redraw_page_changed)
+                        snackManager.displaySnack(SnackConf(text = text, duration = 5000))
+                    }
                 }
             }
         }
@@ -230,6 +243,7 @@ fun EditorView(
                 ScrollIndicator(viewModel = viewModel, page = page)
             }
             TextMirrorPanel(viewModel = viewModel)
+            RedrawDialog(viewModel = viewModel)
             QuickMenu(
                 viewModel = viewModel,
                 controlTower = editorControlTower,

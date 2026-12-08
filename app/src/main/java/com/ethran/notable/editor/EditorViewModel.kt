@@ -36,12 +36,19 @@ import com.ethran.notable.io.ExportTarget
 import com.ethran.notable.io.copyLink
 import com.ethran.notable.io.pageLinkTitle
 import com.ethran.notable.sync.SyncOrchestrator
+import com.ethran.notable.R
 import com.ethran.notable.utils.AppResult
 import com.ethran.notable.ui.SnackConf
 import com.ethran.notable.ui.SnackDispatcher
 import com.ethran.notable.recognition.MirrorText
 import com.ethran.notable.recognition.RecognitionEngine
 import com.ethran.notable.recognition.RecognitionService
+import com.ethran.notable.recognition.RecognitionSettingsStore
+import com.ethran.notable.recognition.RedrawMode
+import com.ethran.notable.recognition.RedrawModel
+import com.ethran.notable.recognition.RedrawStyle
+import com.ethran.notable.sketch.RedrawPlan
+import com.ethran.notable.sketch.SketchRedrawService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.shipbook.shipbooksdk.Log
@@ -124,6 +131,8 @@ data class ToolbarUiState(
     val isQuickMenuOpen: Boolean = false,
     /** The page's text version (its mirror page) is shown over the canvas. */
     val isTextViewOpen: Boolean = false,
+    /** The sketch redraw dialog (model and style) is shown. */
+    val isRedrawDialogOpen: Boolean = false,
     /** Mirror of [CanvasEventBus.isResumed]. */
     val isResumed: Boolean = true,
     /** Mirror of [CanvasEventBus.hasWindowFocus]. */
@@ -150,7 +159,7 @@ data class ToolbarUiState(
                 !isSelectionGestureActive && !isSelectionActive &&
                 !(isMenuOpen || isEraserMenuOpen || isFitModeMenuOpen || isBackgroundSelectorModalOpen) &&
                 penMenuPresetId == null &&
-                !isQuickNavOpen && !isTextViewOpen
+                !isQuickNavOpen && !isTextViewOpen && !isRedrawDialogOpen
 }
 
 
@@ -174,6 +183,11 @@ sealed class ToolbarAction {
     data class SaveMirrorText(val text: String) : ToolbarAction()
     object CopyMirrorText : ToolbarAction()
     object ShareMirrorText : ToolbarAction()
+    /** Redraw the page's sketches: right away in automatic mode, else open the model/style dialog. */
+    object RedrawSketches : ToolbarAction()
+    /** Redraw the page's sketches with [model] in [style] (from the dialog). */
+    data class RunRedraw(val model: RedrawModel, val style: RedrawStyle) : ToolbarAction()
+    object CloseRedrawDialog : ToolbarAction()
     data class ToggleEraserMenu(val isOpen: Boolean) : ToolbarAction()
     data class ToggleFitModeMenu(val isOpen: Boolean) : ToolbarAction()
     data class ToggleBackgroundSelector(val isOpen: Boolean) : ToolbarAction()
@@ -217,6 +231,8 @@ sealed class CanvasCommand {
     object ClearAllStrokes : CanvasCommand()
     object RefreshCanvas : CanvasCommand()
     data class CopyImageToCanvas(val uri: Uri) : CanvasCommand()
+    /** Swap the page's sketches for redrawn ones (one undo step). */
+    data class ApplyRedraw(val plan: RedrawPlan) : CanvasCommand()
 }
 
 // --------------------------------------------------------
@@ -246,6 +262,8 @@ class EditorViewModel @Inject constructor(
     private val syncOrchestrator: SyncOrchestrator,
     val snackDispatcher: SnackDispatcher,
     private val recognitionService: RecognitionService,
+    private val sketchRedrawService: SketchRedrawService,
+    private val recognitionSettingsStore: RecognitionSettingsStore,
     private val historyFactory: History.Factory,
     @param:ApplicationScope private val appScope: CoroutineScope
 ) : ViewModel() {
@@ -426,6 +444,15 @@ class EditorViewModel @Inject constructor(
             is ToolbarAction.SaveMirrorText -> saveMirrorText(action.text)
             ToolbarAction.CopyMirrorText -> copyMirrorText()
             ToolbarAction.ShareMirrorText -> shareMirrorText()
+            ToolbarAction.RedrawSketches -> requestRedraw()
+            is ToolbarAction.RunRedraw -> {
+                _toolbarState.update { it.copy(isRedrawDialogOpen = false) }
+                viewModelScope.launch(Dispatchers.IO) {
+                    recognitionSettingsStore.update { it.copy(redrawModel = action.model, redrawStyle = action.style) }
+                }
+                runRedraw(action.model, action.style)
+            }
+            ToolbarAction.CloseRedrawDialog -> _toolbarState.update { it.copy(isRedrawDialogOpen = false) }
 
             is ToolbarAction.ToggleMenu -> {
                 _toolbarState.update { it.copy(isMenuOpen = !it.isMenuOpen) }
@@ -661,6 +688,54 @@ class EditorViewModel @Inject constructor(
             android.content.Intent.createChooser(send, null)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         )
+    }
+
+    // --------------------------------------------------------
+    // Sketch redraw (NanoClaw)
+    // --------------------------------------------------------
+
+    data class RedrawUiState(
+        val busy: Boolean = false,
+        val model: RedrawModel = RedrawModel.SONNET,
+        val style: RedrawStyle = RedrawStyle.AUTO,
+    )
+
+    private val _redrawState = MutableStateFlow(RedrawUiState())
+    val redrawState: StateFlow<RedrawUiState> = _redrawState.asStateFlow()
+
+    private fun requestRedraw() {
+        _toolbarState.update { it.copy(isMenuOpen = false) }
+        if (_redrawState.value.busy) {
+            showHint(context.getString(R.string.redraw_busy), 2000)
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            val settings = recognitionSettingsStore.get()
+            _redrawState.update { it.copy(model = settings.redrawModel, style = settings.redrawStyle) }
+            when (settings.redrawMode) {
+                RedrawMode.AUTO -> runRedraw(settings.redrawModel, RedrawStyle.AUTO)
+                RedrawMode.ASK -> _toolbarState.update { it.copy(isRedrawDialogOpen = true) }
+            }
+        }
+    }
+
+    private fun runRedraw(model: RedrawModel, style: RedrawStyle) {
+        val pageId = _toolbarState.value.pageId ?: return
+        if (_redrawState.value.busy) return
+        _redrawState.update { it.copy(busy = true) }
+        showHint(context.getString(R.string.redraw_working, model.label), 60_000)
+        viewModelScope.launch(Dispatchers.IO) {
+            val result = sketchRedrawService.redraw(pageId, shownStrokes(pageId), model, style)
+            _redrawState.update { it.copy(busy = false) }
+            when (result) {
+                is AppResult.Error -> showHint(result.error.userMessage, 5000)
+                is AppResult.Success -> {
+                    val plan = result.data
+                    if (plan.added.isEmpty()) showHint(context.getString(R.string.redraw_nothing, plan.guess.ifBlank { "-" }), 4000)
+                    else sendCanvasCommand(CanvasCommand.ApplyRedraw(plan))
+                }
+            }
+        }
     }
 
     private fun handleExport(target: ExportTarget, format: ExportFormat) {

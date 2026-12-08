@@ -87,6 +87,8 @@ private fun ToolbarMenuContent(
         ) { onAction(ToolbarAction.ToggleQuickMenu) }
         // ToggleTextView closes this menu too.
         MenuItem(stringResource(R.string.mirror_show_text)) { onAction(ToolbarAction.ToggleTextView) }
+        // RedrawSketches closes this menu too.
+        MenuItem(stringResource(R.string.redraw_menu)) { onAction(ToolbarAction.RedrawSketches) }
         DividerCentered()
 
         // Page exports

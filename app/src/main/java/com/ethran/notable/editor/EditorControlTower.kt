@@ -20,6 +20,7 @@ import com.ethran.notable.editor.utils.refreshScreen
 import com.ethran.notable.editor.utils.selectImagesAndStrokes
 import com.ethran.notable.editor.utils.selectContentInRectangle
 import com.ethran.notable.gestures.GestureActions
+import com.ethran.notable.sketch.RedrawPlan
 import io.shipbook.shipbooksdk.ShipBook
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -443,6 +444,27 @@ class EditorControlTower(
             strokesToSelect = page.getStrokes(strokeIds).filterNotNull(),
         )
         showHint(page.context.resources.getQuantityString(R.plurals.neaten_done, neat.size, neat.size))
+    }
+
+    /**
+     * Swaps a page's sketches for the agent's redrawn ones, as one undo step. Refused when the
+     * page is no longer shown or the strokes changed while the agent worked: then nothing changes.
+     */
+    fun applyRedraw(plan: RedrawPlan): Boolean {
+        if (plan.pageId != page.currentPageId) return false
+        val current = page.getStrokes(plan.removed.map { it.id })
+        val unchanged = current.zip(plan.removed).all { (now, before) -> now != null && now.updatedAt == before.updatedAt }
+        if (!unchanged) return false
+        viewModel.selectionState.reset()
+        page.removeStrokes(plan.removed.map { it.id })
+        page.addStrokes(plan.added)
+        history.addOperationsToHistory(
+            page.currentPageId,
+            listOf(Operation.AddStroke(plan.removed), Operation.DeleteStroke(plan.added.map { it.id }))
+        )
+        page.drawAreaPageCoordinates(strokeBounds(plan.removed).apply { union(strokeBounds(plan.added)) })
+        scope.launch { CanvasEventBus.refreshUi.emit(Unit) }
+        return true
     }
 
     fun duplicateSelection() {

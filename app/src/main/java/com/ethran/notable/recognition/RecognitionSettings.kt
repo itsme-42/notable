@@ -28,6 +28,19 @@ enum class RecognitionEngine {
     NANOCLAW,
 }
 
+/** Redraw sketches: straight away with the saved model (and the agent guessing the style), or ask each time. */
+enum class RedrawMode { AUTO, ASK }
+
+/** The Claude model of the NanoClaw sketch agent; [wire] is its name on the server. */
+enum class RedrawModel(val wire: String, val label: String) {
+    HAIKU("haiku", "Haiku"),
+    SONNET("sonnet", "Sonnet"),
+    OPUS("opus", "Opus"),
+}
+
+/** How the sketch agent redraws; [AUTO] lets it guess what was drawn and pick. */
+enum class RedrawStyle(val wire: String) { AUTO("auto"), CLEAN("clean"), DIAGRAM("diagram"), ILLUSTRATION("illustration"), MINIMAL("minimal") }
+
 @Serializable
 data class RecognitionSettings(
     val language: RecognitionLanguage = RecognitionLanguage.AUTO,
@@ -36,6 +49,10 @@ data class RecognitionSettings(
     val nanoClawUrl: String = "",
     /** Bearer token for the channel. Stored encrypted (Android Keystore); plain only in memory. */
     val nanoClawToken: String = "",
+    val redrawMode: RedrawMode = RedrawMode.AUTO,
+    val redrawModel: RedrawModel = RedrawModel.SONNET,
+    /** The style last picked when asking; automatic mode always uses [RedrawStyle.AUTO]. */
+    val redrawStyle: RedrawStyle = RedrawStyle.AUTO,
 )
 
 /** Reads and writes [RecognitionSettings], keeping the NanoClaw token encrypted at rest. */

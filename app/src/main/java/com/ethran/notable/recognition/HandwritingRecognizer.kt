@@ -55,12 +55,17 @@ fun inkFingerprint(strokes: List<Stroke>): String {
 }
 
 /**
- * Black ink on white, cropped to the writing with a margin and scaled so the longer side is at
- * most [maxSide] px: what an image recognizer (NanoClaw / Claude vision) reads. Backgrounds and
- * PDFs are left out on purpose: they are not the user's handwriting.
+ * Where [renderInk] puts the page in its image: image px = (page − ([left], [top])) × [scale].
  */
-fun renderInk(strokes: List<Stroke>, maxSide: Int = 2000): Bitmap? {
-    val ink = writingStrokes(strokes)
+data class InkFrame(val left: Float, val top: Float, val scale: Float, val width: Int, val height: Int) {
+    fun toImageX(x: Float) = (x - left) * scale
+    fun toImageY(y: Float) = (y - top) * scale
+    fun toPageX(x: Float) = x / scale + left
+    fun toPageY(y: Float) = y / scale + top
+}
+
+/** The frame [renderInk] uses for [ink] (already filtered by [writingStrokes]); null if empty. */
+fun inkFrame(ink: List<Stroke>, maxSide: Int = 2000): InkFrame? {
     if (ink.isEmpty()) return null
     val margin = 24f
     val left = ink.minOf { it.left } - margin
@@ -68,9 +73,24 @@ fun renderInk(strokes: List<Stroke>, maxSide: Int = 2000): Bitmap? {
     val width = ink.maxOf { it.right } - left + margin
     val height = ink.maxOf { it.bottom } - top + margin
     val scale = minOf(1.5f, maxSide / maxOf(width, height))
-    val bitmap = createBitmap(
-        (width * scale).toInt().coerceAtLeast(1), (height * scale).toInt().coerceAtLeast(1)
+    return InkFrame(
+        left, top, scale,
+        (width * scale).toInt().coerceAtLeast(1), (height * scale).toInt().coerceAtLeast(1),
     )
+}
+
+/**
+ * Black ink on white, cropped to the writing with a margin and scaled so the longer side is at
+ * most [maxSide] px: what an image recognizer (NanoClaw / Claude vision) reads. Backgrounds and
+ * PDFs are left out on purpose: they are not the user's handwriting.
+ */
+fun renderInk(strokes: List<Stroke>, maxSide: Int = 2000): Bitmap? {
+    val ink = writingStrokes(strokes)
+    val frame = inkFrame(ink, maxSide) ?: return null
+    val left = frame.left
+    val top = frame.top
+    val scale = frame.scale
+    val bitmap = createBitmap(frame.width, frame.height)
     val canvas = Canvas(bitmap)
     canvas.drawColor(Color.WHITE)
     val paint = Paint().apply {
